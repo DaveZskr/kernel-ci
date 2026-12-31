@@ -1,0 +1,25 @@
+name: Build ARM Kernel with virtio_gpu
+on: [push, workflow_dispatch]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v4
+    - name: Install toolchain
+      run: sudo apt-get update -qq && sudo apt-get install -y -qq gcc-arm-linux-gnueabihf make flex bison libssl-dev
+    - name: Download kernel source
+      run: curl -sL https://cdn.kernel.org/pub/linux/kernel/v6.x/linux-6.12.117.tar.xz | tar xJ
+    - name: Configure
+      run: |
+        cd linux-6.12.117
+        make ARCH=arm CROSS_COMPILE=arm-linux-gnueabihf- defconfig
+        sed -i 's/# CONFIG_DRM_VIRTIO_GPU is not set/CONFIG_DRM_VIRTIO_GPU=y/' .config
+    - name: Build zImage
+      run: |
+        cd linux-6.12.117
+        make ARCH=arm CROSS_COMPILE=arm-linux-gnueabihf- -j$(nproc) zImage
+    - name: Upload zImage
+      uses: actions/upload-artifact@v4
+      with:
+        name: arm-kernel-virtio-gpu
+        path: linux-6.12.117/arch/arm/boot/zImage
